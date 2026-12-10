@@ -1,0 +1,1152 @@
+# Add-on: Audio Kalimat Tanpa Autoplay
+
+Opsional. Berguna kalau suara kalimat di salah satu deck-mu **tidak boleh langsung berbunyi** (misalnya untuk melatih listening: kamu ingin menebak dulu sebelum mendengar kalimatnya), sementara suara **kata** tetap otomatis.
+
+## Kenapa perlu add-on
+
+Keputusan "diputar otomatis atau tidak" diambil oleh **Anki sendiri**, bukan oleh HTML kartu. Karena itu tidak ada cara menyelesaikannya hanya dengan mengubah template.
+
+Satu-satunya pengaturan bawaan Anki adalah di opsi deck: **Deck Options → Audio → Don't play audio automatically**. Pengaturan itu mematikan **semua** audio otomatis (kata dan kalimat sekaligus) untuk semua deck yang memakai preset opsi yang sama. Add-on ini lebih halus: hanya audio **kalimat** yang dibungkam.
+
+## Cara kerja singkat
+
+- Suara kata tetap berbunyi otomatis seperti biasa.
+- Suara kalimat tidak berbunyi otomatis, tetapi **tombol play-nya tetap ada** di kartu. Klik tombol itu dan suaranya berbunyi normal.
+- Dikenali dari field audio kalimat (`SentenceAudio`). Kalau field itu kosong dan Anki memakai suara TTS cadangan untuk kalimat, TTS itu juga dibungkam.
+- Kalau ada hal yang gagal, add-on mengalah: Anki berjalan seperti biasa (audio diputar otomatis) dan tidak ada pesan galat.
+
+## Pasang
+
+1. Buka file `addons/Audio-Kalimat-Tanpa-Autoplay.ankiaddon` dengan klik dua kali (Anki akan menawarkan pemasangan), **atau** di Anki pilih **Tools → Add-ons → Install from file…** lalu pilih file itu.
+2. **Tutup lalu buka lagi Anki.**
+
+Untuk mencopot: **Tools → Add-ons**, pilih *Audio Kalimat Tanpa Autoplay*, klik **Delete**.
+
+## Pengaturan
+
+**Tools → Add-ons →** pilih add-on **→ Config**:
+
+```json
+{
+  "aktif": true,
+  "tipe_catatan": ["Minimal Nihongo"],
+  "field_audio_kalimat": "SentenceAudio",
+  "field_kalimat": "Sentence"
+}
+```
+
+| Pengaturan | Arti |
+|---|---|
+| `aktif` | `true` / `false`. Matikan tanpa mencopot add-on |
+| `tipe_catatan` | Daftar nama note type yang dikenai. Cukup sebagian nama, huruf besar-kecil tidak berpengaruh. Note type lain tidak disentuh |
+| `field_audio_kalimat` | Nama field audio kalimat |
+| `field_kalimat` | Nama field kalimat. Dipakai untuk mengenali suara TTS cadangan saat audio kalimat kosong |
+
+Setelah mengubah config, tutup lalu buka lagi Anki.
+
+### Hanya untuk satu deck
+
+Add-on bekerja per **note type**, bukan per deck. Kalau kamu ingin audio kalimat tidak otomatis hanya untuk salah satu deck:
+
+1. Di **Tools → Manage Note Types**, pilih `Minimal Nihongo` lalu **Clone** menjadi, misalnya, `Minimal Nihongo Listening`.
+2. Pindahkan catatan deck itu ke note type baru (di Browse: pilih catatan → **Notes → Change Note Type**).
+3. Ubah config menjadi `"tipe_catatan": ["Minimal Nihongo Listening"]`. Karena pencocokannya berdasarkan sebagian nama, tulis nama yang unik. Kalau tetap `"Minimal Nihongo"`, kedua note type ikut terkena karena namanya sama-sama mengandung kata itu.
+
+## Batasan dan kejujuran soal pengujian
+
+- **Hanya Anki desktop.** Tidak berlaku di AnkiDroid atau AnkiMobile.
+- **Butuh Anki 2.1.45 ke atas.**
+- **Belum diuji di Anki sungguhan.** Add-on ini diuji dengan simulasi modul Anki (16 skenario), tetapi perilaku nyatanya di tiap versi Anki belum dicoba. Add-on memakai hook reviewer Anki. Hook sisi pertanyaan (`reviewer_will_play_question_sounds`) terdokumentasi di forum Anki, sedangkan nama hook sisi jawaban (`reviewer_will_play_answer_sounds`) belum bisa dicocokkan dengan dokumentasi resmi. Kalau namanya ternyata berbeda di versimu, add-on tidak melakukan apa-apa (audio tetap otomatis seperti biasa), dan tidak merusak kartu.
+- Yang perlu kamu coba sendiri setelah memasang: balik satu kartu dan dengarkan. Kata harus berbunyi, kalimat harus diam. Klik tombol play kalimat harus tetap membunyikannya.
+
+### Kalau tidak berfungsi
+
+1. Pastikan `aktif` bernilai `true` dan nama note type-mu mengandung salah satu isi `tipe_catatan`.
+2. Pastikan nama field audio kalimat sesuai (`SentenceAudio`).
+3. Sebagai jalan keluar yang pasti: matikan autoplay lewat **Deck Options → Audio → Don't play audio automatically** pada preset deck itu. Konsekuensinya audio kata ikut tidak otomatis.
+4. Kamu juga bisa membuat dua preset opsi deck, satu untuk deck yang audionya boleh otomatis dan satu untuk deck yang tidak.
+
+Kode sumbernya ada di `addons/audio-kalimat-tanpa-autoplay/`.
+
+# File data: fungsi, cara membuat, cara mengubah
+
+Template Back memuat beberapa file `.js` dan satu font dari folder `collection.media`. Semuanya berisi **data**, bukan program: daftar yang dibaca template saat kartu dibuka. Dokumen ini menjelaskan tiap file, cara membuat yang belum ada, dan cara mengubah isinya.
+
+Daftar isi
+1. [Peta file data](#1-peta-file-data)
+2. [Membuat `_kanji-bunkai.js`](#2-membuat-_kanji-bunkaijs)
+3. [Membuat `_kamus-mirip.js` dan `_formal-otomatis.js`](#3-membuat-_kamus-miripjs-dan-_formal-otomatisjs-opsional)
+4. [Font urutan goresan](#4-font-urutan-goresan-opsional)
+5. [Mengubah isi file yang sudah ada](#5-mengubah-isi-file-yang-sudah-ada)
+6. [Memeriksa bahwa file terbaca](#6-memeriksa-bahwa-file-terbaca)
+
+---
+
+## 1. Peta file data
+
+| File | Asal | Dipakai untuk | Kalau tidak ada |
+|---|---|---|---|
+| `_kanji-bushu.js` | Ada di repo (`media/`) | Bushu (radikal Kangxi) tiap kanji dan nama Indonesianya, di popup 部 | Bushu dan nama radikal tidak tampil di popup 部 |
+| `_kanji-arti-id.js` | Ada di repo | Arti kanji dalam bahasa Indonesia, menggantikan arti Inggris | Arti kanji memakai bahasa Inggris dari `_kanji-bunkai.js` |
+| `_kanji-bunkai.js` | **Dibuat sendiri** dengan alat | Komponen kanji, cara baca (on/kun), contoh kosakata, arti Inggris | Bagian itu di popup 部 menampilkan "tidak ada di kamus" |
+| `_KanjiStrokeOrders.ttf` | **Diunduh sendiri** | Animasi urutan goresan di popup 部 | Popup 部 menampilkan pesan bahwa font gagal dimuat |
+| `_kembaran-n3.js` | Ada di repo | Tombol 似 Kembaran kata (ditulis tangan, level N3) | Kembaran hanya dari `_kamus-mirip.js` |
+| `_kamus-mirip.js` | **Dibuat sendiri** (opsional) | Kembaran kata otomatis dari kamusmu | Kata di luar daftar tulisan tangan menampilkan petunjuk |
+| `_formal-n3.js` | Ada di repo | Tombol 敬 Versi formal (ditulis tangan) | |
+| `_formal-inti.js` | Ada di repo | Padanan inti N5-N3 (keigo dan sejenisnya) | |
+| `_formal-otomatis.js` | **Dibuat sendiri** (opsional) | Dugaan pasangan formal untuk kata baru | Kata di luar daftar tulisan tangan tidak punya Versi formal |
+
+Tiga alur yang berbeda:
+
+```
+Kanji           _kanji-bushu.js ───────┐
+(tombol 部)     _kanji-arti-id.js ─────┤
+                _kanji-bunkai.js ──────┼─► popup Bushu & Radikal
+                _KanjiStrokeOrders.ttf ┘   (font = urutan goresan)
+
+Kembaran      _kembaran-n3.js (tulisan tangan, dicek dulu)
+(tombol 似)   _kamus-mirip.js (otomatis, dari kamusmu)
+
+Versi formal  _formal-n3.js, _formal-inti.js (tulisan tangan)
+(tombol 敬)   _formal-otomatis.js (dugaan otomatis)
+```
+
+Tanpa satu pun file ini kartu tetap berfungsi. Hanya popup yang bersangkutan yang menampilkan petunjuk.
+
+---
+
+## 2. Membuat `_kanji-bunkai.js`
+
+**Alat:** `tools/Buat-Data-Kanji.html`. Dibuka langsung di browser (klik dua kali). Semua diproses di komputermu, tidak ada data yang dikirim ke mana pun.
+
+**Bahan yang perlu diunduh** (file zip kamus Yomitan, jangan diekstrak). Keduanya ada di koleksi https://github.com/MarvNC/yomitan-dictionaries:
+
+1. **JPDB Kanji**: sumber komponen kanji (漢字分解), cara baca beserta persentase pemakaiannya, dan contoh kosakata.
+2. **KANJIDIC** (misalnya `KANJIDIC_english.zip`): sumber arti kanji. Dari sini alat juga membedakan on'yomi (ditulis カタカナ) dan kun'yomi (ひらがな).
+
+**Langkah:**
+
+1. Buka `tools/Buat-Data-Kanji.html` di browser.
+2. Pilih zip JPDB Kanji di kolom 1 dan zip KANJIDIC di kolom 2.
+3. Tunggu sampai selesai, lalu klik **Unduh `_kanji-bunkai.js`**.
+4. Salin file itu ke `collection.media`. Tutup dan buka lagi Anki.
+
+---
+
+## 3. Membuat `_kamus-mirip.js` dan `_formal-otomatis.js` (opsional)
+
+**Alat:** `tools/Buat-Data-Mirip.html`. Cukup dibuat sekali.
+
+Dua file dihasilkan:
+- `_kamus-mirip.js`: daftar kata untuk Kembaran kata, plus label ragam (formal, keigo, santai) tiap kata.
+- `_formal-otomatis.js`: dugaan pasangan formal untuk Versi formal, dari arti Inggris Jitendex dan jenis kata kerja (untuk pola keigo seperti お〜になる).
+
+**Tiga bahan yang diminta alat** (semuanya zip kamus Yomitan):
+
+| Kolom | Isi | Catatan |
+|---|---|---|
+| 1. Kamus arti | Kamus Jepang–Indonesia milikmu, atau Jitendex / JMdict kalau tidak punya | Sumber arti kata |
+| 2. Kamus arti cadangan | Boleh kosong. Isi dengan **Jitendex** | Dipakai untuk kata yang tidak ada di kamus pertama. Label ragam dan dugaan pasangan formal butuh arti Inggris, jadi Jitendex perlu ada di salah satu kolom |
+| 3. Kamus frekuensi | Sangat disarankan, misalnya **JPDB** | Supaya yang muncul kata yang umum dipakai, bukan kata langka |
+
+Setelah selesai, unduh kedua file, salin ke `collection.media`, lalu tutup dan buka lagi Anki.
+
+**Hasil otomatis ini dugaan, bukan jawaban pasti.** Kembaran dan pasangan formal yang dibuat mesin bisa meleset. Daftar tulisan tangan (`_kembaran-n3.js`, `_formal-n3.js`, `_formal-inti.js`) selalu didahulukan.
+
+---
+
+## 4. Font urutan goresan (opsional)
+
+Animasi urutan goresan di popup 部 memakai font **KanjiStrokeOrders**.
+
+1. Unduh dari halaman pembuatnya: https://sites.google.com/site/nihilistorguk/ (versi TTF, ukurannya sekitar 18 MB).
+2. Ganti nama file menjadi **`_KanjiStrokeOrders.ttf`** (awalan `_`, huruf besar K dan S dan O persis).
+3. Taruh di `collection.media`, **satu folder dengan** `_kanji-bushu.js`. Tutup dan buka lagi Anki.
+
+Font ini karya pihak lain dengan lisensinya sendiri. Cek ketentuan di halaman sumbernya sebelum membagikan ulang, dan jangan memasukkannya ke repo (sudah dikecualikan di `.gitignore`).
+
+---
+
+## 5. Mengubah isi file yang sudah ada
+
+Semua file bisa dibuka dengan editor teks biasa (Notepad, VS Code). Simpan sebagai **UTF-8**. Setelah mengubah, salin kembali ke `collection.media` dan buka ulang kartunya (atau tutup dan buka lagi Anki kalau perubahan belum terlihat).
+
+### `_kanji-arti-id.js`: arti kanji
+
+Satu entri per kanji. Arti pertama paling diutamakan.
+
+```js
+window.__bpArtiId={"一":["satu","pertama","seluruh"],"人":["orang","manusia"], ...};
+```
+
+Untuk memperbaiki: cari kanjinya dan ubah isi daftar. Untuk menambah: tambahkan `"kanji":["arti1","arti2"]` dan pisahkan dengan koma. Kanji yang tidak ada di file ini memakai arti Inggris dari `_kanji-bunkai.js`.
+
+> **Peringatan.** Arti Indonesia di file ini ditulis dengan bantuan AI untuk 1.839 kanji yang paling sering dipakai, dan belum diperiksa oleh penutur atau pengajar bahasa Jepang. Banyak yang benar, tetapi ada kemungkinan sebagian kurang tepat. Periksa dengan kamus kanji tepercaya sebelum menghafal, dan kirim koreksimu lewat *issue* atau *pull request*.
+
+### `_kembaran-n3.js`: Kembaran kata
+
+Satu blok = satu kelompok kata yang gampang tertukar. Kelompok muncul di kartu yang field `Word`-nya sama dengan salah satu kata di dalamnya.
+
+```js
+['jenis', 'catatan bedanya', [ [kata, cara baca, arti, contoh, arti contoh], ... ]]
+```
+
+`jenis`: `bunyi` (mirip bunyi) | `kanji` (mirip kanji) | `arti` (artinya berdekatan) | `pasangan` | `lawan`.
+
+Contoh yang sudah ada di file:
+
+```js
+['arti', '宛先 = ke mana dikirim (juga untuk email). 宛名 = nama penerima yang ditulis.', [
+  ['宛先', 'あてさき', 'alamat tujuan', 'メールの宛先', 'alamat tujuan email'],
+  ['宛名', 'あてな', 'nama penerima di amplop', '封筒に宛名を書く', 'menulis nama penerima di amplop']]],
+```
+
+Bagian atas file berisi `window.__bpDeck = [...]`: daftar kata yang sudah ada di deck-mu. Kata di daftar ini diberi tanda di popup. Tambahkan kata baru di sana.
+
+### `_formal-n3.js`: Versi formal per kartu
+
+Satu blok = satu kartu.
+
+```js
+[kata di kartu, cara baca, catatan, contoh biasa, arti contoh, [ padanan ]]
+// padanan: [jenis, kata, cara baca, kapan dipakai, contoh, arti contoh]
+// jenis: resmi | sastra | santai | sopan | sonkei | kenjou
+```
+
+Dua ejaan untuk satu kartu ditulis `噂|うわさ`.
+
+### `_formal-inti.js`: padanan inti
+
+Satu baris = satu arti dengan beberapa tingkat bahasa.
+
+```js
+[catatan, [ [jenis, kata, cara baca, kapan dipakai, contoh, arti contoh], ... ]]
+// jenis: biasa | santai | resmi | sopan | sonkei | kenjou
+```
+
+Anggota yang sama boleh muncul di beberapa baris. Dua ejaan untuk satu kata ditulis `A|B`.
+
+### Hati-hati saat mengedit
+
+- Jaga tanda kutip, koma, dan kurung siku tetap berpasangan. Satu koma yang hilang membuat **seluruh file** gagal dibaca, dan popup yang bersangkutan jadi kosong.
+- Gunakan tanda kutip `'` atau `"` yang lurus, bukan kutip melengkung dari Word.
+- Kalau suatu popup mendadak kosong setelah kamu mengedit, kembalikan file ke versi sebelumnya dari repo dan ulangi perubahannya pelan-pelan.
+
+---
+
+## 6. Memeriksa bahwa file terbaca
+
+Buka sebuah kartu, klik tombol **部** di baris Misc info, dan lihat popupnya:
+
+| Yang terlihat | Artinya |
+|---|---|
+| Arti Indonesia berbentuk kotak kecil, bushu dan nama radikalnya muncul | `_kanji-arti-id.js` dan `_kanji-bushu.js` terbaca |
+| Komponen, Cara baca, Contoh kosakata terisi | `_kanji-bunkai.js` terbaca |
+| Pesan "font `_KanjiStrokeOrders.ttf` gagal dimuat" di bawah popup | Font belum ada atau namanya salah, atau lokasinya bukan satu folder dengan `_kanji-bushu.js` |
+| "tidak ada di kamus" | Filenya tidak ada, atau isinya tidak memuat kanji itu |
+
+Untuk 似, kalau kata belum punya kembaran, popup menampilkan petunjuk membuat `_kamus-mirip.js`. Itu bukan error.
+
+![Popup Kembaran kata tanpa data](img/popup-kembaran.png)
+
+Masalah lain: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+# Fitur dan cara kerja
+
+Dokumen ini menjelaskan apa saja yang ada di kartu, bagaimana tiap bagian mengambil datanya, dan cara mematikan atau mengubahnya. Cocok dibaca kalau kamu ingin tahu "kenapa kartuku tampil begini" atau ingin menyesuaikan.
+
+Daftar isi
+1. [Gambaran besar](#1-gambaran-besar)
+2. [Sisi depan](#2-sisi-depan)
+3. [Sisi belakang](#3-sisi-belakang)
+4. [Bagaimana field dibaca](#4-bagaimana-field-dibaca)
+5. [Mengatur: saklar fitur dan tampilan](#5-mengatur-saklar-fitur-dan-tampilan)
+6. [Kalau data atau fitur tidak ada](#6-kalau-data-atau-fitur-tidak-ada)
+7. [Catatan untuk yang mau mengubah kodenya](#7-catatan-untuk-yang-mau-mengubah-kodenya)
+
+---
+
+## 1. Gambaran besar
+
+Kartu terdiri dari tiga bagian yang bekerja bersama:
+
+| Bagian | Peran |
+|---|---|
+| **Front Template** (HTML + sedikit JavaScript) | Menyusun sisi depan |
+| **Back Template** (HTML + JavaScript) | Menyusun sisi belakang. Membaca field mentah dari Yomitan, lalu membangun panel Glosarium, foto, subtitle, dan tombol Misc info |
+| **Styling** (CSS) | Seluruh tampilan tema Aizome, mode terang dan gelap, tata letak ponsel |
+
+Template tidak menyimpan isi pelajaran. Isinya ada di **field** catatan (kata, arti, kalimat) dan di **file data** ([FILE-DATA.md](FILE-DATA.md)). Karena itu, mengubah tampilan tidak menyentuh data kartumu.
+
+---
+
+## 2. Sisi depan
+
+Kartu bergaya **karuta**: bingkai motif seigaiha, kertas washi, kata ditulis besar.
+
+| Elemen | Fungsi |
+|---|---|
+| Kata besar dengan furigana | Dari field `Word` (filter furigana Anki). Kalau `WordAudio` kosong, suara TTS Anki dipakai sebagai cadangan |
+| Tag di pojok kiri atas | Dari tag catatan (misalnya `N3`) |
+| Stempel **読** | Menyalakan atau mematikan furigana. Pilihanmu diingat |
+| Stempel **文** | Memperlihatkan kalimat contoh (petunjuk). Kalimat memakai furigana mengikuti stempel 読 |
+| Kartu miring + cahaya lentera | Kartu sedikit miring mengikuti kursor, dengan sorotan cahaya |
+| Riak air | Muncul saat kartu diklik atau diketuk |
+
+---
+
+## 3. Sisi belakang
+
+![Sisi belakang dengan kotak subtitle tampil](img/belakang-subtitle-tampil.png)
+
+### Glosarium
+
+Panel kiri. Field `Meaning` dari Yomitan memuat definisi dari **semua** kamus dalam satu daftar. Template memecahnya per kamus, dan tiap kamus menjadi satu halaman.
+
+- Pindah halaman: tombol ‹ › di bawah panel, titik-titik indikator, atau **panah kiri/kanan** di keyboard (berlaku untuk slider yang terakhir disentuh kursor, awalnya Glosarium).
+- Label jenis kata (v1, vi, n, dan seterusnya) dan chip level JLPT diambil dari tag yang disertakan kamus.
+- Kamus sinonim/antonim, konjugasi, dan visual dikeluarkan dari Glosarium ke tombol masing-masing (lihat tabel Misc info).
+
+### Foto kalimat dan kotak subtitle
+
+Panel kanan, kalau field `Picture` berisi gambar.
+
+- Kotak subtitle kecil di atas foto. **Halaman 1:** kalimat Jepang dengan furigana. **Halaman 2:** terjemahan (`SentenceMeaning`) dan sumber (`Source`).
+- Pindah halaman dengan klik, atau geser kanan-kiri.
+- Tombol **字** di pojok kanan atas foto menyembunyikan atau menampilkan kotak subtitle. **Awalnya tersembunyi** saat kartu belakang dibuka, supaya kamu menebak dulu. Tombol audio kalimat tetap ada di pojok kanan bawah foto walau kotaknya tersembunyi.
+- Foto membesar mengikuti kursor saat disorot, dan klik tetap membuka ukuran penuh.
+- Kalau tidak ada foto, kartu memakai tata letak tanpa panel foto: kalimat dan terjemahan tampil sebagai teks biasa. Terjemahan di tata letak ini disamarkan dengan tulisan "Lihat terjemahan" sampai diklik.
+
+### Misc info (baris 雑)
+
+Tombol-tombol kecil. Klik untuk membuka popup. Tombol hanya muncul kalau datanya ada.
+
+| Tombol | Nama | Sumber data |
+|---|---|---|
+| 頻 | Frekuensi | Field `Frequency` (peringkat tampil di tombol, misalnya `#4437`) |
+| 活 | Konjugasi | Tabel konjugasi di dalam `Meaning` (kamus seperti Jitendex) |
+| 類反 | Sinonim / Antonim | Kamus yang namanya dikenali sebagai kamus sinonim/antonim |
+| 絵 | Visual | Kamus bergambar yang kamu tandai di `VISUAL` ([YOMITAN-ANKI.md](YOMITAN-ANKI.md#7-nama-kamus-dan-cara-template-membacanya)) |
+| 部 | Bushu & Radikal | `_kanji-bushu.js`, `_kanji-arti-id.js`, `_kanji-bunkai.js`, font urutan goresan |
+| 似 | Kembaran kata | `_kembaran-n3.js` (tulisan tangan), lalu `_kamus-mirip.js` (otomatis) |
+| 敬 | Versi formal | `_formal-n3.js`, `_formal-inti.js`, `_formal-otomatis.js` |
+| 注 | Catatan penulis | Sisa field `Note` di luar pitch accent |
+
+Di dalam popup ada tombol ‹ › untuk pindah antar popup, dan **tutup ×**. Popup 部 juga bisa dibuka dengan **mengklik kanji di judul kata**.
+
+Baris **PITCH** di bawah tombol menampilkan pitch accent dari field `Note`.
+
+### Lain-lain
+
+- **Kotak Credit Info** di bagian bawah: kredit pembuat dan lisensi. Dikunci, jangan dihapus.
+- **Suara tebasan** pendek setiap kartu dibalik ke sisi belakang. Dibuat langsung oleh browser (bukan file suara). Kalau diblokir, ia gagal diam-diam.
+- **Cahaya lentera** mengikuti kursor di atas panel.
+- Animasi masuk bergiliran saat kartu dibalik.
+- Semua animasi mengikuti pengaturan sistem **prefers-reduced-motion**: kalau kamu mengaktifkan "kurangi gerakan" di sistem, gerakan dikurangi.
+
+---
+
+## 4. Bagaimana field dibaca
+
+| Field | Format yang diharapkan | Apa yang dilakukan template |
+|---|---|---|
+| `Word` | Teks, boleh furigana kurung `漢字[かんじ]` | Ditampilkan dengan filter furigana Anki |
+| `Sentence` | Teks. Boleh furigana kurung atau HTML ruby. Kata target dibungkus `<b>…</b>` | Kata tebal ditonjolkan. Furigana mengikuti tombol 読 |
+| `Meaning` | HTML dari `{glossary}` Yomitan: `<li data-dictionary="Nama"><i>(tag, Nama)</i> isi</li>` | Dipecah per kamus menjadi halaman Glosarium. Teks biasa tanpa format itu ditampilkan apa adanya |
+| `Frequency` | Misalnya `<li>JPDB: 4437</li>` | Angka peringkat diambil untuk tombol 頻 |
+| `Note` | `{pitch-accents}` dari Yomitan, dan/atau teks bebas | Bagian pitch accent ke baris PITCH. Sisanya ke tombol 注 |
+| `Picture` | `<img src="...">` | Foto kalimat. Kosong = tata letak tanpa foto |
+| `SentenceAudio`, `WordAudio` | `[sound:...]` | Audio. Kosong = TTS Anki sebagai cadangan di sisi depan |
+| `SentenceMeaning`, `Source` | Teks | Terjemahan dan sumber |
+
+---
+
+## 5. Mengatur: saklar fitur dan tampilan
+
+### Saklar fitur (JavaScript)
+
+Di awal skrip interaktif tiap template ada blok `NYALA`. **Ganti `true` menjadi `false`** untuk mematikan fitur. Cari tulisan `INTERAKTIF` di file template.
+
+**Back Template** (`note-type/Back-Template.html`):
+
+| Saklar | Fungsi bila `true` |
+|---|---|
+| `masuk` | Panel muncul bergiliran saat kartu dibalik |
+| `sorot` | Cahaya lentera mengikuti kursor |
+| `klikKanji` | Klik kanji di judul membuka popup Bushu & Radikal |
+| `samarTerjemahan` | Terjemahan disamarkan sampai diklik |
+| `zoomFoto` | Foto membesar mengikuti kursor |
+| `suaraSlash` | Bunyi tebasan setiap kartu dibalik |
+| `subtitelGeser` | Kotak subtitle kecil dengan dua halaman |
+| `subtitelTombol` | Tombol 字 untuk menyembunyikan subtitle |
+| `subtitelAwalSembunyi` | `true` = kotak subtitle tersembunyi saat kartu belakang dibuka. `false` = langsung tampil |
+
+Pengaturan angka dan warna di dekatnya:
+
+```js
+var VOLUME_SLASH = 0.5;    // 0 sampai 1: volume bunyi tebasan
+var UKURAN_LAMPU = 80;     // jari-jari cahaya lentera (px)
+```
+
+`WARNA_LAMPU` memuat warna cahaya untuk beberapa tema. Untuk tema Aizome yang dipakai di repo ini, yang berlaku baris `aizome`. Baris tema lain bisa diabaikan.
+
+**Front Template** (`note-type/Front-Template.html`):
+
+| Saklar | Fungsi bila `true` |
+|---|---|
+| `miring` | Kartu miring mengikuti kursor + cahaya lentera |
+| `riak` | Riak air saat kartu diklik |
+| `petunjuk` | Stempel 文 (petunjuk kalimat). `false` = stempel tidak muncul |
+| `furiganaKalimat` | Kalimat petunjuk ikut furigana |
+
+Depan juga punya `UKURAN_LAMPU = 90` (dan `WARNA_LAMPU`) dengan arti yang sama.
+
+### Tampilan kotak subtitle (CSS)
+
+Di `Styling-Aizome.css`, cari variabel-variabel ini (di blok foto kalimat, dekat bagian akhir file):
+
+```css
+--sub-a: .42;          /* kepekatan kotak subtitle: 0 bening ... 1 pekat */
+--sub-warna: #ffe48a;  /* warna huruf terjemahan */
+--sub-font: "Nunito", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;  /* jenis huruf terjemahan */
+--sub-tombol: 1;       /* JANGAN DIUBAH: tanda bahwa tombol 字 boleh dibuat */
+```
+
+Contoh: kalau terjemahan terasa menyatu dengan latar buram, naikkan `--sub-a` ke `.6`, atau ganti `--sub-warna` ke warna yang lebih kontras.
+
+Jenis huruf Nunito dimuat dari Google Fonts lewat baris `@import` di awal Styling, sehingga perlu internet saat pertama kali. Tanpa internet, jenis huruf berikutnya di daftar dipakai.
+
+### Warna dan font lain
+
+Jenis huruf utama dan warna tema ada di bagian awal `Styling-Aizome.css` (variabel seperti `--jp`, `--ink`, dan seterusnya). Ubah dengan hati-hati, dan simpan salinan file aslinya dulu.
+
+---
+
+## 6. Kalau data atau fitur tidak ada
+
+Template sengaja dibuat **toleran**:
+
+- File data tidak ada, popup yang bersangkutan hanya menampilkan petunjuk singkat.
+- Field kosong, bagiannya tidak ditampilkan (misalnya tidak ada foto = tata letak tanpa foto, `Frequency` kosong = tombol 頻 tidak ada).
+- Styling versi lama dipasangkan dengan Back Template baru, atau sebaliknya: tombol 字 hanya dibuat kalau Styling memberi tanda `--sub-tombol: 1`, jadi tidak muncul tombol rusak. Tema lain di luar Aizome juga tidak memunculkan tombol itu.
+
+---
+
+## 7. Catatan untuk yang mau mengubah kodenya
+
+- **Kurung kurawal dobel.** Anki memproses `{{` dan `}}` sebagai sintaks template, **bahkan di dalam JavaScript dan CSS**. Back Template saat ini berisi 37 kemunculan `{{` dan 38 kemunculan `}}` (semuanya sudah diuji berfungsi). Jangan menambah `{{` atau `}}` baru di dalam kode tanpa menguji, karena mudah merusak template. Di JavaScript, tulis `{ {` atau `{ }` dengan spasi kalau kamu butuh dua kurung berdampingan.
+- **Kredit terkunci.** Skrip kredit (diawali komentar `CREDIT INFO (TERKUNCI)` sampai `</script>`) harus tetap utuh.
+- **Tes.** Setelah mengubah template, buka beberapa kartu dengan foto, tanpa foto, dengan dan tanpa file data, di mode terang dan gelap, dan di jendela sempit (tampilan ponsel).
+- **Lisensi ND.** Lihat [../LICENSE.md](../LICENSE.md): versi yang kamu ubah tidak boleh disebarkan tanpa izin pembuatnya.
+
+# Instalasi
+
+Panduan ini membawamu dari nol sampai satu kartu uji tampil dengan benar. Kerjakan berurutan. Totalnya sekitar 15 menit.
+
+Daftar isi
+1. [Pasang Anki dan unduh repo](#1-pasang-anki-dan-unduh-repo)
+2. [Buat note type dan field](#2-buat-note-type-dan-field)
+3. [Tempel template dan styling](#3-tempel-template-dan-styling)
+4. [Salin file data ke collection.media](#4-salin-file-data-ke-collectionmedia)
+5. [Buat kartu uji](#5-buat-kartu-uji)
+6. [Langkah lanjutan](#6-langkah-lanjutan)
+
+---
+
+## 1. Pasang Anki dan unduh repo
+
+1. Pasang Anki desktop dari situs resminya: https://apps.ankiweb.net
+2. Di halaman GitHub repo ini, klik **Code → Download ZIP**, lalu ekstrak ke folder mana saja. Kalau kamu memakai Git, `git clone` juga boleh.
+
+Kamu akan memakai tiga folder dari hasil ekstrak: `note-type/`, `media/`, dan nanti `tools/`.
+
+---
+
+## 2. Buat note type dan field
+
+*Note type* adalah cetakan kartu: daftar kolom (field) dan tampilan kartunya.
+
+1. Di Anki, buka **Tools → Manage Note Types**.
+2. Klik **Add**, pilih **Add: Basic**, klik OK, lalu beri nama persis `Minimal Nihongo`.
+3. Pilih `Minimal Nihongo` di daftar, klik **Fields**.
+4. Atur agar field-nya menjadi **10 field berikut, dengan nama dan urutan persis seperti ini**:
+
+| No | Nama field | Fungsi |
+|---|---|---|
+| 1 | `Word` | Kata target. Boleh memakai furigana kurung: `離[はな]れる` |
+| 2 | `WordAudio` | Suara kata, bentuk `[sound:nama-file.mp3]` |
+| 3 | `Sentence` | Kalimat contoh dari sumber |
+| 4 | `SentenceAudio` | Suara kalimat, bentuk `[sound:nama-file.mp3]` |
+| 5 | `SentenceMeaning` | Terjemahan kalimat |
+| 6 | `Picture` | Foto dari sumber, bentuk `<img src="nama-file.jpg">` |
+| 7 | `Meaning` | Arti kata dari kamus Yomitan (`{glossary}`) |
+| 8 | `Frequency` | Frekuensi kata (`{frequencies}`) |
+| 9 | `Note` | Pitch accent (`{pitch-accents}`) dan catatan penulis |
+| 10 | `Source` | Sumber kalimat, misalnya judul anime dan episode |
+
+Cara paling cepat: ganti nama field bawaan `Front` menjadi `Word` dan `Back` menjadi `WordAudio` (**Rename**), lalu **Add** delapan field sisanya, dan seret supaya urutannya sama dengan tabel (**Reposition**).
+
+**Penting:** nama field peka huruf besar-kecil. `sentence` atau `Sentence ` (dengan spasi di ujung) tidak akan terbaca template.
+
+Dua hal lain yang ada tanpa perlu dibuat: `{{Tags}}` (tag catatan Anki, misalnya `N3`, ditampilkan di sisi depan) dan `{{Type}}`.
+
+Klik **Save**.
+
+---
+
+## 3. Tempel template dan styling
+
+1. Masih di jendela *Manage Note Types*, pilih `Minimal Nihongo`, klik **Cards…**.
+2. Ada tiga bagian yang harus diisi. Untuk masing-masing: klik di kotak teksnya, tekan `Ctrl+A` untuk memilih semua isi lama, hapus, lalu tempel isi file dari repo.
+
+| Bagian di jendela Cards | Buka file | Lalu tempel semua isinya |
+|---|---|---|
+| **Front Template** (tombol pilihan di atas editor) | `note-type/Front-Template.html` | ke editor Front Template |
+| **Back Template** | `note-type/Back-Template.html` | ke editor Back Template |
+| **Styling** | `note-type/Styling-Aizome.css` | ke editor Styling |
+
+   Buka file-file itu dengan Notepad (Windows) atau editor teks lain, lalu `Ctrl+A`, `Ctrl+C`. Jangan buka dengan Word.
+
+3. Klik **Save**.
+
+Tips:
+- Template Back berisi karakter `{{` dan `}}` di dalam kodenya, dan itu memang disengaja dan seimbang. Kalau kamu mengubah isinya sendiri, jangan menghapus pasangan kurung kurawal itu.
+- Kotak *Credit Info* di bagian bawah Back Template sengaja dikunci. Jangan dihapus (lihat [../LICENSE.md](../LICENSE.md)).
+- Tema Aizome mendukung mode terang dan mode gelap Anki. Mode gelap diatur di Anki: **Tools → Preferences → Appearance**.
+
+---
+
+## 4. Salin file data ke collection.media
+
+Template memuat beberapa file data (daftar radikal, arti kanji, kembaran kata, dan sebagainya) dari folder media Anki. Tanpa file-file itu kartu tetap tampil, tetapi popup-popupnya hanya menampilkan petunjuk "tidak ada di kamus".
+
+### Menemukan folder collection.media
+
+Folder ini ada di dalam folder data Anki. Lokasinya mengikuti sistem operasi (rujukan resmi: https://docs.ankiweb.net/files.html):
+
+| Sistem | Lokasi |
+|---|---|
+| Windows | `%APPDATA%\Anki2\<nama profil>\collection.media` |
+| macOS | `~/Library/Application Support/Anki2/<nama profil>/collection.media` |
+| Linux | `~/.local/share/Anki2/<nama profil>/collection.media` |
+
+Di Windows, cara tercepat: tekan `Win + R`, ketik `%APPDATA%\Anki2`, tekan Enter, buka folder profilmu (biasanya `User 1`), lalu buka `collection.media`.
+
+### File yang disalin
+
+Dari folder `media/` repo ini, salin kelima file berikut ke `collection.media`:
+
+```
+_kanji-bushu.js
+_kanji-arti-id.js
+_kembaran-n3.js
+_formal-n3.js
+_formal-inti.js
+```
+
+Lalu siapkan tiga file tambahan yang tidak ada di repo (rincian dan cara membuatnya ada di [FILE-DATA.md](FILE-DATA.md)):
+
+| File | Wajib? | Fungsinya |
+|---|---|---|
+| `_kanji-bunkai.js` | Disarankan | Komponen kanji, cara baca, dan contoh kosakata di popup Bushu & Radikal |
+| `_KanjiStrokeOrders.ttf` | Opsional | Animasi urutan goresan di popup Bushu & Radikal |
+| `_kamus-mirip.js` dan `_formal-otomatis.js` | Opsional | Kembaran kata dan Versi formal otomatis untuk kata di luar daftar tulisan tangan |
+
+Awalan `_` pada nama file itu disengaja. Menurut manual Anki, file media berawalan garis bawah tidak ikut terhapus oleh *Tools → Check Media* (https://docs.ankiweb.net/media.html).
+
+Setelah semua tersalin, **tutup lalu buka lagi Anki**.
+
+---
+
+## 5. Buat kartu uji
+
+1. Klik **Add** di jendela utama Anki.
+2. Pilih **Type: `Minimal Nihongo`** dan deck mana saja.
+3. Isi field berikut. Untuk field `Meaning` dan `Frequency`, buka editor HTML dengan menekan `Ctrl+Shift+X` saat kursor ada di field itu, lalu tempel kodenya.
+
+| Field | Isi contoh |
+|---|---|
+| `Word` | `離[はな]れる` |
+| `Sentence` | `彼は家族から離れて暮らしている。` |
+| `SentenceMeaning` | `Dia hidup terpisah dari keluarganya.` |
+| `Meaning` | `<ul><li data-dictionary="Kamus Contoh"><i>(v1, vi, Kamus Contoh)</i> berpisah; menjauh; terpisah dari</li></ul>` |
+| `Frequency` | `<ul><li>JPDB: 4437</li></ul>` |
+| `Source` | `Contoh sumber` |
+| Tags | `N3` |
+
+4. Klik **Add**, tutup jendela, lalu klik **Browse** untuk membuka kartunya, atau mulai belajar dari deck itu.
+
+Yang seharusnya terlihat:
+
+- **Depan:** kata 離れる dengan furigana はな di atasnya, tag `N3` di pojok kiri atas, stempel 読 dan 文 di pojok kiri bawah.
+- **Belakang:** panel **Glosarium** dengan "Kamus Contoh" dan chip jenis kata, kalimat dengan terjemahan yang samar sampai diklik, sumber, dan baris **雑** berisi tombol 頻 (dengan peringkat #4437), 部, dan 似.
+
+Kartu uji ini tidak punya foto, sehingga tampil tanpa panel foto. Itu normal. Foto dan suara akan terisi otomatis lewat alur mining ([MINING.md](MINING.md)).
+
+Kalau hasilnya berbeda, lihat [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+---
+
+## 6. Langkah lanjutan
+
+- Sambungkan Yomitan supaya kartu terisi otomatis: [YOMITAN-ANKI.md](YOMITAN-ANKI.md)
+- Buat file data dari kamusmu sendiri: [FILE-DATA.md](FILE-DATA.md)
+- Mulai mining dari anime, drama, atau video: [MINING.md](MINING.md)
+- Pelajari semua fitur dan cara mematikannya: [FITUR-DAN-CARA-KERJA.md](FITUR-DAN-CARA-KERJA.md)
+- Kalau suara kalimat di salah satu deck-mu tidak boleh langsung berbunyi: [ADDON-AUTOPLAY.md](ADDON-AUTOPLAY.md)
+
+# Sentence mining: dari video sampai kartu
+
+*Sentence mining* artinya kamu belajar kata baru **dari kalimat nyata**: saat menonton atau membaca bahan berbahasa Jepang, kamu menemukan kata yang belum kamu tahu, lalu menyimpannya sebagai kartu lengkap dengan kalimat, suara, dan gambar dari adegan itu. Kartu `Minimal Nihongo` dirancang untuk alur ini.
+
+Daftar isi
+1. [Cara kerjanya](#1-cara-kerjanya)
+2. [Persiapan](#2-persiapan)
+3. [Alur A: asbplayer (browser)](#3-alur-a-asbplayer-browser)
+4. [Alur B: mpv + mpvacious](#4-alur-b-mpv--mpvacious)
+5. [Pembahasan: memilih kalimat dan kebiasaan belajar](#5-pembahasan-memilih-kalimat-dan-kebiasaan-belajar)
+6. [Soal hak cipta](#6-soal-hak-cipta)
+
+---
+
+## 1. Cara kerjanya
+
+Satu kartu diisi dalam **dua tahap**, oleh dua alat yang berbeda:
+
+| Tahap | Alat | Mengisi field |
+|---|---|---|
+| 1. Kartu dibuat | **Yomitan** (klik tombol **+** pada kata) | `Word`, `WordAudio`, `Sentence`, `Meaning`, `Frequency`, `Note`, tag |
+| 2. Kartu dilengkapi | **asbplayer** atau **mpvacious** (tombol "update last card/note") | `SentenceAudio`, `Picture`, dan, kalau bisa, `SentenceMeaning` dan `Source` |
+
+Urutannya penting: **buat kartu di Yomitan dulu, lalu langsung lengkapi dengan alat media sebelum membuat kartu berikutnya.** Alat media bekerja pada kartu yang paling baru dibuat.
+
+Alasan dibagi dua: Yomitan paling pintar soal *kata* (arti, frekuensi, pitch, suara kata), sedangkan asbplayer dan mpvacious paling pintar soal *kalimat* (memotong suara dan mengambil gambar tepat di momen subtitle itu).
+
+Kerangka lengkap:
+
+```
+video + subtitle Jepang ──► asbplayer / mpv
+                                 │
+        (1) arahkan kursor ke kata, klik + di Yomitan
+                                 │
+                       kartu baru di Anki ──► Word, Meaning, Frequency, Note, Sentence
+                                 │
+        (2) klik "update last card" di asbplayer / Ctrl+m di mpvacious
+                                 │
+                       kartu dilengkapi ──► SentenceAudio, Picture (+ terjemahan, sumber)
+```
+
+---
+
+## 2. Persiapan
+
+Sebelum mining, pastikan ini sudah beres:
+
+- [ ] Note type `Minimal Nihongo` terpasang ([INSTALASI.md](INSTALASI.md))
+- [ ] Yomitan terhubung ke Anki dan pemetaan field sudah benar ([YOMITAN-ANKI.md](YOMITAN-ANKI.md))
+- [ ] AnkiConnect terpasang dan Anki **terbuka**
+- [ ] Video dengan **subtitle Jepang** dalam file teks (`.srt`, `.ass`, `.vtt`). Subtitle berupa gambar atau tertanam permanen di video tidak bisa dipakai
+- [ ] (Opsional) Subtitle kedua berbahasa Indonesia, untuk mengisi `SentenceMeaning`
+
+---
+
+## 3. Alur A: asbplayer (browser)
+
+[asbplayer](https://github.com/killergerbah/asbplayer) memutar video dan subtitle di browser, dan bisa membuat kartu Anki lewat AnkiConnect.
+
+### Pengaturan sekali
+
+1. Buka asbplayer dan pilih **Settings → Anki**.
+2. Pilih **Deck** tujuan dan **Note type: `Minimal Nihongo`**.
+3. Petakan field (asbplayer memakai nama kolom seperti *Sentence Field*, *Audio Field*, *Image Field*, *Source Field*):
+
+| Kolom di asbplayer | Isi dengan field |
+|---|---|
+| Sentence Field | `Sentence` |
+| Audio Field | `SentenceAudio` |
+| Image Field | `Picture` |
+| Source Field | `Source` |
+| Word Field dan Definition Field | **Kosongkan**, supaya isi dari Yomitan tidak tertimpa |
+| URL Field | Kosongkan (kecuali kamu menambah field sendiri) |
+
+Kalau pengaturan asbplayer-mu punya kolom terjemahan, arahkan ke `SentenceMeaning`. Kalau tidak, isi `SentenceMeaning` secara manual di Anki atau pakai alur B.
+
+4. **Izinkan akses ke AnkiConnect.** Kalau kamu memutar file video dari komputer lewat versi web (`https://app.asbplayer.dev`), tambahkan alamat itu ke daftar `webCorsOriginList`:
+   - Di Anki: **Tools → Add-ons → AnkiConnect → Config**
+   - Ubah menjadi, misalnya:
+     ```json
+     "webCorsOriginList": ["http://localhost", "https://app.asbplayer.dev"]
+     ```
+   - Simpan lalu **tutup dan buka lagi Anki**.
+
+Petunjuk resmi mining subtitle: https://docs.asbplayer.dev/docs/getting-started/mining-subtitles
+
+### Setiap kali mining
+
+1. Putar videomu di asbplayer, dengan subtitle Jepang termuat.
+2. Saat subtitle yang kamu mau tampil, arahkan kursor ke kata yang belum kamu tahu (Yomitan memunculkan pop-up).
+3. Klik **+** di pop-up Yomitan. Kartu dibuat di Anki.
+4. **Segera** di asbplayer, jalankan **Update last card**, supaya suara kalimat dan gambar adegan masuk ke kartu yang baru dibuat.
+5. Cek kartunya di Anki (**Browse**). Pastikan `Sentence`, `SentenceAudio`, dan `Picture` terisi.
+
+---
+
+## 4. Alur B: mpv + mpvacious
+
+[mpv](https://mpv.io) adalah pemutar video ringan, dan [mpvacious](https://github.com/Ajatt-Tools/mpvacious) adalah skrip mpv untuk membuat kartu Anki dari subtitle.
+
+### Pengaturan sekali
+
+1. Pasang mpv dan mpvacious mengikuti README mpvacious.
+2. Buat atau edit file konfigurasi `subs2srs.conf`. Di Windows lokasinya:
+   `C:/Users/<nama-pengguna>/AppData/Roaming/mpv/script-opts/subs2srs.conf`
+3. Isi dengan nama note type dan field milik kita:
+
+```ini
+model_name=Minimal Nihongo
+deck_name=Nama Deck Kamu
+sentence_field=Sentence
+audio_field=SentenceAudio
+image_field=Picture
+secondary_field=SentenceMeaning
+```
+
+`secondary_field` hanya berguna kalau videomu memakai **subtitle kedua** (misalnya terjemahan Indonesia): isinya akan masuk ke `SentenceMeaning`.
+
+### Setiap kali mining
+
+1. Putar video di mpv dengan subtitle Jepang. Yomitan hidup di browser dan tidak bisa memindai jendela mpv secara langsung, jadi subtitle perlu dibawa ke browser: salin subtitle ke clipboard (`Ctrl+c`, atau nyalakan salin otomatis dengan `Ctrl+t`), lalu tempel atau tampilkan di halaman *texthooker* (halaman web yang menampilkan teks dari clipboard; cari "texthooker" untuk pilihannya) supaya Yomitan bisa memindainya.
+2. Arahkan kursor ke kata di halaman itu dan buat kartu dengan Yomitan seperti biasa (klik **+**).
+3. Di jendela mpv, saat subtitle yang sama masih ditampilkan, tekan **`Ctrl+m`** untuk memperbarui kartu terakhir. Tombolnya:
+
+| Tombol | Fungsi |
+|---|---|
+| `Ctrl+m` | Update kartu terakhir: **menambah** ke field media |
+| `Ctrl+M` (Ctrl+Shift+m) | Overwrite kartu terakhir: **menimpa** field media |
+| `Ctrl+b` | Update kartu yang sedang dipilih di Anki (menambah) |
+| `Ctrl+B` (Ctrl+Shift+b) | Overwrite kartu yang dipilih |
+| `a` | Buka menu mpvacious |
+
+4. Kalau kalimat di kartu tampak tidak cocok dengan subtitle yang sedang tampil, mpvacious bertanya apakah tetap mau memperbarui, dan jawaban bawaannya **Tidak**. Itu pengaman, supaya media tidak masuk ke kartu yang salah.
+5. Cek hasilnya di Anki (**Browse**).
+
+Catatan: README mpvacious tidak merinci apakah field kalimat ditambah atau diganti saat update. **Setelah update pertama, buka kartunya dan lihat apakah `Sentence` jadi dobel atau kehilangan cetak tebal pada kata target.** Kalau iya, atur `sentence_field` atau pakai `Ctrl+M` sesuai kebutuhan, dan baca bagian pengaturan di README mpvacious.
+
+Opsi lain di `subs2srs.conf`: `enable_new_note_timer=yes` dengan `new_note_timer_interval_seconds` untuk memperbarui otomatis kartu yang dibuat dari luar mpvacious (misalnya oleh Yomitan).
+
+---
+
+## 5. Pembahasan: memilih kalimat dan kebiasaan belajar
+
+Alat hanya mempercepat. Kualitas belajarnya ditentukan oleh **kalimat apa yang kamu simpan**.
+
+**Pilih kalimat dengan satu kata baru.** Kalimat yang sebagian besar sudah kamu pahami, dengan satu kata asing, paling mudah dipelajari. Kalimat dengan lima kata baru cuma bikin lelah. Kalau lebih dari satu kata asing, simpan yang paling sering dipakai dulu (lihat peringkat di tombol 頻).
+
+**Pilih kalimat yang bisa berdiri sendiri.** Pastikan kalimatnya cukup lengkap untuk dipahami tanpa menonton adegan sebelumnya. Kalimat pendek yang jelas lebih baik daripada kalimat panjang yang setengah dipahami.
+
+**Satu kartu, satu kata.** Cukup satu kata target per kartu. Kata target dicetak tebal di kalimat (itu fungsi `{cloze-body}` di pemetaan Yomitan), jadi matamu langsung tahu bagian mana yang dipelajari.
+
+**Pakai tag level.** Tag seperti `N3`, `N2` tampil di depan kartu. Berguna untuk menyaring di Browse, misalnya saat kamu ingin mengulang semua kartu N3 saja.
+
+**Isi `Source`.** Tulis judul dan episode (misalnya `Judul Anime ep.5`). Nanti, ketika sebuah kalimat terasa familier, kamu bisa melacak asalnya, dan sumber tampil di halaman kedua kotak subtitle.
+
+**Manfaatkan fitur kartunya.**
+- Di depan kartu, coba **ingat artinya dulu** sebelum membalik. Stempel **文** memberi petunjuk kalimat kalau perlu.
+- Di belakang, **tebak terjemahan kalimat dulu** sebelum mengklik bagian yang samar.
+- Matikan furigana (stempel 読) setelah kata mulai familier, supaya kamu membaca kanjinya.
+- Buka 部 (Bushu & Radikal) untuk kanji yang bikin sering salah. Komponen kanji membantu mengingat bentuknya.
+- Buka 似 (Kembaran kata) kalau dua kata terus tertukar.
+- Buka 敬 (Versi formal) saat kamu ingin tahu padanan sopan atau santai sebuah kata.
+
+**Kebiasaan.** Mining sedikit tetapi konsisten (misalnya 5 sampai 10 kartu per sesi nonton) lebih awet daripada mining ratusan kartu sekali duduk lalu menumpuk ulasan yang tak terkejar.
+
+---
+
+## 6. Soal hak cipta
+
+Foto dari anime atau drama dan suara dari adegan adalah **bahan berhak cipta**. Memakainya untuk belajar pribadi di Anki-mu sendiri adalah satu hal. Mengunggah deck berisi foto dan suara itu ke GitHub atau tempat publik lain adalah hal lain.
+
+Karena itu:
+- Repo ini **hanya berisi note type, file data, dan dokumentasi**, tanpa deck jadi.
+- `.gitignore` sudah mengecualikan gambar, audio, video, dan `.apkg`/`.colpkg`.
+- Kalau kamu membagikan deck buatanmu, bagikan **tanpa media dari sumber berhak cipta**, atau pakai bahan yang memang bebas dipakai.
+
+# Tautan
+
+Semua tautan di bawah sudah dipakai atau diperiksa saat menyusun panduan ini. Halaman pihak ketiga bisa berubah, jadi kalau ada yang tidak terbuka, cari nama proyeknya di GitHub atau mesin pencari.
+
+## Anki
+
+| Apa | Tautan |
+|---|---|
+| Unduh Anki | https://apps.ankiweb.net |
+| Manual resmi | https://docs.ankiweb.net/ |
+| Dasar template kartu | https://docs.ankiweb.net/templates/intro.html |
+| Pengganti field dan karakter ruby (furigana) | https://docs.ankiweb.net/templates/fields.html |
+| Media dan Check Media | https://docs.ankiweb.net/media.html |
+| Lokasi folder data Anki | https://docs.ankiweb.net/files.html |
+| Forum Anki | https://forums.ankiweb.net |
+
+## AnkiConnect (penghubung Yomitan dan alat mining ke Anki)
+
+| Apa | Tautan |
+|---|---|
+| Halaman add-on (kode pasang: **2055492159**) | https://ankiweb.net/shared/info/2055492159 |
+| Kode sumber dan dokumentasi | https://github.com/FooSoft/anki-connect |
+
+## Yomitan dan kamus
+
+| Apa | Tautan |
+|---|---|
+| Yomitan: kode dan petunjuk | https://github.com/yomidevs/yomitan |
+| Yomitan: wiki dan tautan toko ekstensi | https://yomitan.wiki |
+| Koleksi kamus Yomitan (Jitendex, JPDB, KANJIDIC, pitch accent, dan lain-lain) | https://github.com/MarvNC/yomitan-dictionaries |
+| Jitendex (kamus Jepang–Inggris, CC BY-SA 4.0) | https://jitendex.org |
+| Unduhan Jitendex | https://jitendex.org/pages/downloads.html |
+| Kode sumber Jitendex | https://github.com/stephenmk/Jitendex |
+| JMdict untuk Yomitan | https://github.com/yomidevs/jmdict-yomitan |
+| Daftar frekuensi JPDB (ada versi yang lebih baru, baca READMEnya) | https://github.com/MarvNC/jpdb-freq-list |
+| Kamus frekuensi lain (Jiten, CC BY-SA 4.0) | https://jiten.moe/frequency-dictionaries |
+
+## Alat mining
+
+| Apa | Tautan |
+|---|---|
+| asbplayer (pemutar video dan subtitle di browser) | https://github.com/killergerbah/asbplayer |
+| Petunjuk mining subtitle dengan asbplayer | https://docs.asbplayer.dev/docs/getting-started/mining-subtitles |
+| mpv (pemutar video) | https://mpv.io |
+| mpvacious (kartu Anki dari mpv) | https://github.com/Ajatt-Tools/mpvacious |
+
+## Furigana dan font
+
+| Apa | Tautan |
+|---|---|
+| JapaneseFurigana (add-on furigana di editor Anki) | https://github.com/obynio/anki-japanese-furigana |
+| Font KanjiStrokeOrders (halaman pembuat) | https://sites.google.com/site/nihilistorguk/ |
+
+## Contoh pemetaan field Yomitan dari proyek lain
+
+Dua proyek note type mining lain yang menjelaskan cara mengisi field lewat Yomitan. Berguna sebagai pembanding, karena nama field dan tampilannya berbeda dari proyek ini:
+
+| Proyek | Tautan |
+|---|---|
+| JP Mining Note | https://aquafina-water-bottle.github.io/jp-mining-note/setupyomichan |
+| Lapis | https://github.com/donkuri/lapis |
+| Senren | https://brenoaqua.github.io/Senren/yomitan |
+
+## Lisensi
+
+| Apa | Tautan |
+|---|---|
+| CC BY-NC-ND 4.0 (lisensi proyek ini) | https://creativecommons.org/licenses/by-nc-nd/4.0/ |
+
+# Troubleshooting
+
+Cari gejalamu di daftar ini. Setiap bagian berisi kemungkinan penyebab dan cara memperbaikinya, dari yang paling sering terjadi.
+
+Daftar isi
+- [Tampilan kartu polos atau berantakan](#tampilan-kartu-polos-atau-berantakan)
+- [Sebuah field tidak tampil](#sebuah-field-tidak-tampil)
+- [Furigana tidak muncul atau bergeser](#furigana-tidak-muncul-atau-bergeser)
+- [Glosarium kosong atau berisi teks mentah](#glosarium-kosong-atau-berisi-teks-mentah)
+- [Popup Bushu menampilkan "tidak ada di kamus"](#popup-bushu-menampilkan-tidak-ada-di-kamus)
+- [Urutan goresan tidak tampil](#urutan-goresan-tidak-tampil)
+- [Popup kosong setelah mengedit file data](#popup-kosong-setelah-mengedit-file-data)
+- [File data tidak terbaca](#file-data-tidak-terbaca)
+- [Tombol 字 atau kotak subtitle tidak ada](#tombol-字-atau-kotak-subtitle-tidak-ada)
+- [Audio kalimat berbunyi otomatis](#audio-kalimat-berbunyi-otomatis)
+- [Yomitan tidak bisa menambah kartu](#yomitan-tidak-bisa-menambah-kartu)
+- [asbplayer atau mpvacious tidak mengisi kartu](#asbplayer-atau-mpvacious-tidak-mengisi-kartu)
+- [Di ponsel](#di-ponsel)
+- [Melaporkan masalah](#melaporkan-masalah)
+
+---
+
+## Tampilan kartu polos atau berantakan
+
+**Penyebab umum:** Styling belum tertempel, atau tertempel di tempat yang salah.
+
+1. **Tools → Manage Note Types →** `Minimal Nihongo` **→ Cards…**
+2. Klik **Styling** dan pastikan isinya `note-type/Styling-Aizome.css` (ratusan baris, diawali baris `@import url(...)`).
+3. Pastikan Front Template dan Back Template berisi file yang benar (bukan tertukar), dan Styling **bukan** ditempel di dalam editor Front atau Back.
+4. Klik **Save**.
+
+Kalau kartu yang kamu lihat memakai note type lain (misalnya `Basic`), template ini tidak berlaku. Cek di Browse kolom **Note** untuk melihat note type kartunya.
+
+---
+
+## Sebuah field tidak tampil
+
+Nama field harus **persis** sama dengan yang dipakai template, termasuk huruf besar-kecil, tanpa spasi di ujung: `Word`, `WordAudio`, `Sentence`, `SentenceAudio`, `SentenceMeaning`, `Picture`, `Meaning`, `Frequency`, `Note`, `Source`.
+
+Periksa di **Tools → Manage Note Types → Fields**. Kalau kamu mengganti nama field setelah menempel template, ganti nama juga di template (Anki biasanya memperbaruinya otomatis, tetapi pastikan).
+
+---
+
+## Furigana tidak muncul atau bergeser
+
+- Template memakai filter furigana Anki di field `Word`. Filter itu membaca bentuk **kurung**: `離[はな]れる`. Kalau yang tersimpan hanya `離れる`, furigana tidak ada. Isi lewat Yomitan dengan penanda `{furigana-plain}` ([YOMITAN-ANKI.md](YOMITAN-ANKI.md#5-pemetaan-field)), atau ketik manual.
+- Furigana bergeser ke atas huruf kana di sebelahnya: manual Anki menjelaskan bahwa **spasi sebelum kanji** menentukan bagian yang diberi furigana. Untuk kata campuran seperti お金, tulis `お 金[かね]`. Rujukan: https://docs.ankiweb.net/templates/fields.html
+- Pastikan tidak ada tag HTML tersembunyi atau spasi ganda di dalam field. Buka editor HTML (`Ctrl+Shift+X`) untuk memeriksanya.
+- Kalau furigana sengaja mati: cek stempel **読** di kartu. Itu saklar yang mengingat pilihanmu.
+- Furigana di `Sentence`: boleh kurung (`事件[じけん]`) atau HTML ruby. Anki tidak membuat furigana kalimat sendiri. Yang membuat bisa add-on furigana di editor Anki, misalnya JapaneseFurigana (https://github.com/obynio/anki-japanese-furigana, tombol `Ctrl+R` untuk menambahkan furigana di editor).
+
+---
+
+## Glosarium kosong atau berisi teks mentah
+
+Field `Meaning` diharapkan berisi keluaran `{glossary}` Yomitan: daftar HTML dengan `<li data-dictionary="…">`.
+
+- Kalau di Yomitan kamu memetakan `Meaning` ke penanda lain (misalnya `{glossary-brief}` atau `{selection-text}`), template tidak punya nama kamus untuk dipecah. Teks biasa ditampilkan apa adanya, tanpa halaman per kamus.
+- Kalau `Meaning` berisi satu daftar yang sangat panjang tanpa label kamus, ganti pemetaan Yomitan menjadi `{glossary}`.
+- Kalau kamus sinonim atau visual milikmu ikut muncul sebagai halaman Glosarium, nama kamusnya belum dikenali: daftarkan di `SINANT` atau `VISUAL` ([YOMITAN-ANKI.md](YOMITAN-ANKI.md#7-nama-kamus-dan-cara-template-membacanya)).
+
+---
+
+## Popup Bushu menampilkan "tidak ada di kamus"
+
+Bagian **Komponen**, **Cara baca**, dan **Contoh kosakata** di popup 部 berasal dari `_kanji-bunkai.js`, yang **dibuat sendiri**. Sebelum file itu ada, tiga bagian itu menampilkan "tidak ada di kamus". Itu normal.
+
+Buat file itu mengikuti [FILE-DATA.md](FILE-DATA.md#2-membuat-_kanji-bunkaijs), salin ke `collection.media`, lalu tutup dan buka lagi Anki.
+
+Kalau file sudah ada tetapi tetap kosong: cek nama file persis `_kanji-bunkai.js`, dan pastikan file itu ada di folder `collection.media` profil yang sedang kamu pakai (kalau punya lebih dari satu profil, setiap profil punya folder sendiri).
+
+---
+
+## Urutan goresan tidak tampil
+
+Pesan "font `_KanjiStrokeOrders.ttf` gagal dimuat" di popup 部 berarti font belum bisa dibaca.
+
+1. Nama file harus persis `_KanjiStrokeOrders.ttf` (awalan `_`, huruf besar K, S, O).
+2. Harus **satu folder** dengan `_kanji-bushu.js`, yaitu `collection.media`.
+3. Ukurannya sekitar 18 MB. Kalau jauh lebih kecil, unduhannya mungkin tidak lengkap.
+4. Tutup dan buka lagi Anki.
+
+Cara mendapatkan fontnya: [FILE-DATA.md](FILE-DATA.md#4-font-urutan-goresan-opsional).
+
+---
+
+## Popup kosong setelah mengedit file data
+
+Satu tanda baca yang salah (koma hilang, kutip tidak berpasangan, kurung siku kurang) membuat **seluruh file** gagal dibaca. Akibatnya popup yang memakai file itu kosong atau hanya menampilkan petunjuk.
+
+- Gunakan tanda kutip lurus `'` atau `"`, bukan kutip melengkung dari Word.
+- Simpan sebagai UTF-8.
+- Salin kembali file asli dari repo, lalu ulangi perubahanmu sedikit-sedikit sambil mengecek hasilnya.
+- Cara cepat mencari kesalahan: buka file di editor kode seperti VS Code, yang menandai tanda baca tak berpasangan.
+
+---
+
+## File data tidak terbaca
+
+- Letak yang benar: **`collection.media`** dari profil yang aktif ([INSTALASI.md](INSTALASI.md#4-salin-file-data-ke-collectionmedia)). Bukan di folder deck, bukan di folder add-ons.
+- Nama harus persis (awalan `_`, huruf kecil kecuali pada `_KanjiStrokeOrders.ttf`).
+- Setelah menyalin file, **tutup dan buka lagi Anki**.
+- File berawalan `_` tidak ikut terhapus oleh *Check Media* (https://docs.ankiweb.net/media.html), jadi kalau file hilang, kemungkinan besar terhapus manual atau ada di profil yang berbeda.
+
+Peta lengkap file data dan akibat bila tidak ada: [FILE-DATA.md](FILE-DATA.md#1-peta-file-data).
+
+---
+
+## Tombol 字 atau kotak subtitle tidak ada
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| Tidak ada panel foto sama sekali | Field `Picture` kosong | Normal. Isi `Picture` lewat asbplayer atau mpvacious |
+| Ada foto, tidak ada tombol 字 | Styling lama (belum memuat `--sub-tombol: 1`) | Tempel ulang `note-type/Styling-Aizome.css` terbaru |
+| Ada foto, tombol 字 ada, kotak subtitle tidak terlihat | Memang awalnya tersembunyi | Klik 字 untuk menampilkan. Ubah `subtitelAwalSembunyi` menjadi `false` supaya langsung tampil ([FITUR-DAN-CARA-KERJA.md](FITUR-DAN-CARA-KERJA.md#5-mengatur-saklar-fitur-dan-tampilan)) |
+| Kotak tidak punya halaman terjemahan | `SentenceMeaning` kosong | Isi terjemahan |
+| Tombol 字 menghilang setelah kamu mengedit Back Template | Kode terpotong atau kurung rusak | Tempel ulang `note-type/Back-Template.html` dari repo |
+
+---
+
+## Audio kalimat berbunyi otomatis
+
+Anki-lah yang memutuskan autoplay, bukan template. Solusinya ada di [ADDON-AUTOPLAY.md](ADDON-AUTOPLAY.md) (add-on, atau opsi deck sebagai jalan keluar).
+
+---
+
+## Yomitan tidak bisa menambah kartu
+
+Periksa berurutan:
+
+1. **Anki terbuka?** AnkiConnect hanya aktif saat Anki berjalan.
+2. **AnkiConnect terpasang dan Anki sudah dibuka ulang sesudahnya?** Buka http://127.0.0.1:8765 di browser. Kalau tampil tulisan "AnkiConnect", berarti hidup.
+3. **Peringatan firewall Windows** saat Anki dibuka: izinkan.
+4. **Model dan deck sudah dipilih?** Yomitan → Settings → Anki → *Anki card format…*: Model `Minimal Nihongo`. Kalau model tidak muncul di daftar, tutup dan buka lagi halaman pengaturan Yomitan dengan Anki terbuka.
+5. **Duplikat.** Anki menolak catatan yang field pertamanya (`Word`) sama dengan catatan lain di note type yang sama. Kalau tombol **+** abu-abu pada kata yang kamu yakin belum ada, mungkin kata itu sudah pernah dibuat.
+6. **Penanda tidak dikenal.** Pastikan penanda yang kamu ketik di *Anki card format…* persis ejaan Yomitan, misalnya `{furigana-plain}`, bukan `{furigana plain}`.
+
+---
+
+## asbplayer atau mpvacious tidak mengisi kartu
+
+**asbplayer**
+- Pesan galat koneksi ke Anki saat memutar video dari komputer lewat versi web: tambahkan `https://app.asbplayer.dev` ke `webCorsOriginList` di config AnkiConnect, simpan, lalu buka ulang Anki ([MINING.md](MINING.md#3-alur-a-asbplayer-browser)).
+- Field tidak terisi: periksa pemetaan field di asbplayer. Nama harus persis sama dengan note type-mu.
+- Kartu Yomitan tertimpa: kosongkan *Word Field* dan *Definition Field* di asbplayer.
+
+**mpvacious**
+- Tidak ada yang terjadi saat `Ctrl+m`: pastikan kartu dibuat Yomitan baru saja, dan subtitle yang tampil adalah kalimat yang sama.
+- Muncul pertanyaan "update anyway?" artinya kalimat di kartu tidak cocok dengan subtitle yang sedang tampil. Jawaban bawaan "Tidak" melindungi kartu dari media yang salah.
+- Nama note type atau field di `subs2srs.conf` salah: cek `model_name`, `sentence_field`, `audio_field`, `image_field`. Lokasi file di Windows: `C:/Users/<nama-pengguna>/AppData/Roaming/mpv/script-opts/subs2srs.conf`.
+
+---
+
+## Di ponsel
+
+Template dirancang agar tata letaknya menyesuaikan layar sempit, dan itu sudah diuji di jendela sempit pada browser. Namun **AnkiDroid dan AnkiMobile belum diuji**. Hal yang perlu kamu perhatikan kalau mencobanya:
+
+- File di `collection.media` (file data dan font) harus ikut ada di perangkat itu.
+- Add-on (termasuk AnkiConnect dan add-on audio di repo ini) tidak berjalan di ponsel.
+- Fitur yang bergantung pada kursor (kartu miring, cahaya lentera) tidak berarti di layar sentuh. Template mendeteksi layar sentuh dan menyesuaikan sebagian perilakunya.
+
+---
+
+## Melaporkan masalah
+
+Kalau masalahmu tidak ada di atas, buka *issue* di GitHub dengan menyertakan:
+
+1. Sistem operasi dan **versi Anki** (Help → About).
+2. Apa yang kamu lakukan dan apa yang terjadi, plus **tangkapan layar**.
+3. Isi field kartu yang bermasalah (boleh disingkat, jangan sertakan data pribadi).
+4. Apakah file data sudah disalin ke `collection.media`, dan file apa saja.
+
+# Yomitan dan AnkiConnect: mengisi kartu otomatis
+
+**Yomitan** adalah ekstensi browser (kamus pop-up): arahkan kursor ke kata Jepang di halaman web, muncul artinya. **AnkiConnect** adalah add-on Anki yang membiarkan Yomitan membuat kartu langsung di Anki dengan satu klik.
+
+Di alur proyek ini, Yomitan mengisi bagian **kata** (arti, frekuensi, pitch, suara kata, kalimat), lalu alat mining ([MINING.md](MINING.md)) melengkapi bagian **kalimat** (suara kalimat, foto, terjemahan, sumber).
+
+Daftar isi
+1. [Pasang AnkiConnect](#1-pasang-ankiconnect)
+2. [Pasang Yomitan](#2-pasang-yomitan)
+3. [Impor kamus](#3-impor-kamus)
+4. [Hubungkan Yomitan ke Anki](#4-hubungkan-yomitan-ke-anki)
+5. [Pemetaan field](#5-pemetaan-field)
+6. [Uji](#6-uji)
+7. [Nama kamus dan cara template membacanya](#7-nama-kamus-dan-cara-template-membacanya)
+
+---
+
+## 1. Pasang AnkiConnect
+
+1. Di Anki: **Tools → Add-ons → Get Add-ons…**
+2. Masukkan kode **`2055492159`**, klik OK.
+3. **Tutup lalu buka lagi Anki.**
+
+Halaman add-on: https://ankiweb.net/shared/info/2055492159
+
+Hal yang perlu diketahui:
+- Anki **harus terbuka** selama kamu membuat kartu dari Yomitan. AnkiConnect hanya aktif saat Anki berjalan.
+- Cara memeriksa: buka http://127.0.0.1:8765 di browser. Kalau berjalan, tampil tulisan "AnkiConnect" (disertai nomor versi).
+- Windows mungkin menampilkan peringatan firewall saat Anki dibuka. Itu karena AnkiConnect menjalankan server lokal. Izinkan.
+
+---
+
+## 2. Pasang Yomitan
+
+Pasang dari toko ekstensi browser (Chrome, Edge, Firefox). Tautan resmi dan petunjuknya ada di https://yomitan.wiki, kodenya di https://github.com/yomidevs/yomitan.
+
+---
+
+## 3. Impor kamus
+
+Di Yomitan: **Settings → Dictionaries → Import**, lalu pilih file **.zip** kamus. **Jangan diekstrak**, Yomitan membaca zip-nya langsung.
+
+Koleksi kamus Yomitan yang rapi dan diperbarui ada di https://github.com/MarvNC/yomitan-dictionaries. Kumpulan yang disarankan untuk kartu ini:
+
+| Jenis | Contoh | Dipakai untuk |
+|---|---|---|
+| Kamus arti | **Jitendex** (https://jitendex.org), JMdict-Yomitan (https://github.com/yomidevs/jmdict-yomitan), atau kamus Jepang–Indonesia milikmu | Field `Meaning`. Panel Glosarium |
+| Kamus frekuensi | **JPDB** (frekuensi dan peringkat kata) | Field `Frequency`. Tombol 頻 |
+| Kamus pitch accent | Salah satu kamus pitch accent dari koleksi di atas | Field `Note`. Baris PITCH di Misc info |
+| KANJIDIC dan JPDB Kanji | Dari koleksi yang sama | **Bukan** untuk Yomitan. Dipakai alat `Buat-Data-Kanji.html` ([FILE-DATA.md](FILE-DATA.md)) |
+
+Catatan:
+- Tidak ada kamus Jepang–Indonesia resmi yang disertakan di repo ini. Pakai yang kamu punya. Kalau tidak punya, Jitendex berbahasa Inggris tetap bekerja.
+- Kamus punya lisensi masing-masing. Jitendex, misalnya, berlisensi CC BY-SA 4.0. Jangan unggah file kamus ke repo ini.
+- Di halaman Dictionaries kamu bisa mengatur **urutan** kamus. Urutan itu biasanya ikut menentukan urutan halaman di panel Glosarium.
+
+---
+
+## 4. Hubungkan Yomitan ke Anki
+
+Di Yomitan: **Settings → Anki**.
+
+1. Aktifkan **Enable Anki integration**.
+2. Server biasanya sudah `http://127.0.0.1:8765`. Biarkan.
+3. Klik **Anki card format…**
+   - **Deck:** pilih deck tujuan.
+   - **Model:** pilih `Minimal Nihongo`.
+4. Isi tiap field seperti tabel di bagian berikut.
+
+Kalau `Minimal Nihongo` tidak muncul di daftar *Model*, pastikan Anki sedang terbuka, lalu tutup dan buka lagi halaman pengaturan Yomitan.
+
+---
+
+## 5. Pemetaan field
+
+Di jendela *Anki card format…*, kotak di kanan nama field diisi dengan **penanda** (marker) Yomitan. Yomitan mengganti penanda itu dengan isi sesungguhnya ketika kartu dibuat.
+
+| Field di Anki | Isi dengan penanda Yomitan | Keterangan |
+|---|---|---|
+| `Word` | `{furigana-plain}` | Kata dengan furigana dalam kurung, misalnya `日本語[にほんご]`. Template memakai filter furigana Anki, yang membaca bentuk kurung ini |
+| `WordAudio` | `{audio}` | Suara kata dari sumber audio Yomitan |
+| `Sentence` | `{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}` | Kalimat dari halaman, kata targetnya dicetak tebal |
+| `SentenceAudio` | *(kosong)* | Diisi alat mining |
+| `SentenceMeaning` | *(kosong)* | Diisi alat mining (subtitle kedua), atau kamu ketik sendiri |
+| `Picture` | *(kosong)* | Diisi alat mining |
+| `Meaning` | `{glossary}` | Semua definisi dari semua kamus arti. Template yang memecahnya per kamus |
+| `Frequency` | `{frequencies}` | Peringkat dari kamus frekuensi |
+| `Note` | `{pitch-accents}` | Pitch accent. Perlu kamus pitch accent |
+| `Source` | *(kosong)* | Diisi alat mining, atau ketik sendiri |
+
+Kenapa penanda ini: `{furigana-plain}` menghasilkan furigana dalam kurung seperti `日本語[にほんご]`, sedangkan `{furigana}` menghasilkan HTML ruby (daftar penanda ada di dokumentasi Yomichan, pendahulu Yomitan: https://github.com/Rapptz/yomichan). Pemetaan `{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}` untuk field kalimat dan `{audio}` untuk suara kata juga dipakai di banyak proyek mining Yomitan lain.
+
+> **Pemetaan ini rekomendasi.** Dibuat dari cara template membaca tiap field, tetapi belum dicoba ke semua kombinasi versi Yomitan. Cobalah dengan satu kata dulu (bagian 6) dan lihat hasilnya sebelum mulai mining massal.
+
+### Soal furigana di field `Word`
+
+Aturan Anki untuk furigana kurung: spasi sebelum kanji menentukan bagian mana yang diberi furigana. Contoh dari manual Anki: kalau tidak ada spasi, teks furigana bisa bergeser ke atas huruf kana di sebelahnya (https://docs.ankiweb.net/templates/fields.html). Kalau pada kata campuran seperti `お金` furiganamu bergeser, edit field `Word` secara manual menjadi `お 金[かね]` (satu spasi sebelum kanji).
+
+### Tag
+
+Template menampilkan `{{Tags}}` di depan kartu. Di pengaturan Anki Yomitan ada isian tag untuk kartu baru. Isi misalnya `N3` supaya tampil di kartu. Kamu juga bisa menambah tag lewat Browse di Anki.
+
+---
+
+## 6. Uji
+
+1. Buka Anki (biarkan terbuka).
+2. Buka halaman web berbahasa Jepang, arahkan kursor ke satu kata (tahan tombol pindai Yomitan, bawaannya `Shift`; bisa diubah di pengaturan *Scanning*).
+3. Di pop-up Yomitan, klik tombol **+** hijau (tambah kartu).
+4. Buka kartu itu di Anki (**Browse**) dan periksa: `Word` terisi dengan furigana kurung, `Meaning` berisi daftar definisi, `Sentence` berisi kalimat dengan kata tebal.
+
+Kalau tombol **+** abu-abu atau muncul pesan error, lihat [TROUBLESHOOTING.md](TROUBLESHOOTING.md#yomitan-tidak-bisa-menambah-kartu).
+
+---
+
+## 7. Nama kamus dan cara template membacanya
+
+Field `Meaning` dari `{glossary}` adalah satu daftar HTML. Tiap item kamus bentuknya kira-kira:
+
+```html
+<li data-dictionary="Nama Kamus"><i>(v1, vi, Nama Kamus)</i> isi definisi</li>
+```
+
+Template Back membaca nama kamus dari situ dan memecah daftar menjadi halaman per kamus di panel **Glosarium**. Beberapa jenis kamus dikenali dari **namanya** dan dikeluarkan dari glosarium ke tombol Misc info:
+
+| Dikenali dari kata dalam nama kamus | Masuk ke tombol |
+|---|---|
+| sinonim, antonim, persamaan, lawan kata, synonym, antonym, thesaurus, シソーラス, 類語, 類義, 同義, 対義, 反義, 反対語 | 類反 Sinonim / Antonim |
+| Kamus yang tabel konjugasinya memuat atribut `data-sc-content="forms"` (misalnya Jitendex) | 活 Konjugasi |
+
+Kalau kamus sinonim atau kamus visual milikmu **tidak terdeteksi** otomatis (namanya tidak mengandung kata di atas), tulis sebagian namanya (huruf kecil) di baris `SINANT = []` atau `VISUAL = []` pada awal blok skrip "ARTI GAYA KAMUS" di `Back-Template.html`:
+
+```js
+var SINANT = ['ruigo'];      // kamus yang namanya mengandung "ruigo" jadi Sinonim / Antonim
+var VISUAL = ['gambar'];     // kamus yang namanya mengandung "gambar" jadi Visual
+```
+
+Label jenis kata (v1, vi, n, dan seterusnya) dan level JLPT (N1 sampai N5) di panel Glosarium diambil dari tag yang disertakan kamus. Tidak ada pengaturan tambahan.
