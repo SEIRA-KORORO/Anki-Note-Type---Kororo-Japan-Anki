@@ -1,0 +1,131 @@
+"""Audio kalimat tidak diputar otomatis (Anki desktop).
+
+Di jawaban kartu, audio KATA tetap diputar otomatis seperti biasa, tetapi audio KALIMAT contoh tidak.
+Tombol play-nya tetap ada di kartu, jadi audionya masih bisa diputar dengan klik.
+Hanya berlaku untuk tipe catatan yang tertulis di config ("tipe_catatan"); deck / tipe catatan lain tidak disentuh.
+
+Cara kerja: hook resmi reviewer_will_play_answer_sounds hanya dipanggil saat Anki memutar audio otomatis.
+Di situ kita mencatat tag audio kalimat, lalu play_tags() yang dipanggil Anki sesudahnya (di putaran event yang sama)
+diberi salinan daftar tanpa tag tersebut. Daftar asli kartu tidak diubah, jadi nomor tombol play tetap benar.
+Kalau ada yang gagal, Anki berjalan seperti biasa (audio diputar otomatis) dan tidak ada galat yang muncul.
+"""
+import html
+import re
+
+from aqt import gui_hooks, mw
+from aqt.qt import QTimer
+from aqt.sound import av_player
+
+_SOUND_RE = re.compile(r"\[sound:(.+?)\]")
+_TAG_RE = re.compile(r"<[^>]*>")
+_FURI_RE = re.compile(r"\[[^\]]*\]")
+_BAWAAN = {
+    "aktif": True,
+    "tipe_catatan": ["Minimal Nihongo"],
+    "field_audio_kalimat": "SentenceAudio",
+    "field_kalimat": "Sentence",
+}
+_tunggu = {}   # {"asli": [...tag...], "buang": [...tag...]} berlaku sampai akhir putaran event ini
+
+
+def _cfg():
+    c = dict(_BAWAAN)
+    try:
+        c.update(mw.addonManager.getConfig(__name__) or {})
+    except Exception:
+        pass
+    return c
+
+
+def _norm(teks):
+    teks = html.unescape(_TAG_RE.sub("", teks or ""))
+    return re.sub(r"\s+", "", _FURI_RE.sub("", teks))
+
+
+def _tag_kalimat(card, tags):
+    """Daftar tag (objek yang sama dengan di `tags`) yang berasal dari audio kalimat kartu ini."""
+    c = _cfg()
+    if not c.get("aktif", True):
+        return []
+    note = card.note()
+    try:
+        nt = card.note_type()
+    except Exception:
+        nt = note.note_type() if hasattr(note, "note_type") else note.model()
+    nama = str(nt.get("name", "")).lower()
+    pola = [str(x).lower() for x in (c.get("tipe_catatan") or [])]
+    if pola and not any(p in nama for p in pola):
+        return []
+    kolom = list(note.keys())
+    if c["field_audio_kalimat"] not in kolom:
+        return []
+    berkas = {m.strip() for m in _SOUND_RE.findall(note[c["field_audio_kalimat"]])}
+    kalimat = _norm(note[c["field_kalimat"]]) if c["field_kalimat"] in kolom else ""
+    hasil = []
+    for t in tags:
+        fn = getattr(t, "filename", None)          # audio dari berkas
+        ft = getattr(t, "field_text", None)        # TTS (dipakai bila SentenceAudio kosong)
+        if fn is not None and fn in berkas:
+            hasil.append(t)
+        elif ft is not None and not berkas and kalimat and _norm(ft) == kalimat:
+            hasil.append(t)
+    return hasil
+
+
+def _lupakan():
+    _tunggu.clear()
+
+
+def _saat_audio_otomatis(card, tags):
+    try:
+        _tunggu.clear()
+        buang = _tag_kalimat(card, tags)
+        if buang:
+            _tunggu["asli"] = list(tags)
+            _tunggu["buang"] = buang
+            QTimer.singleShot(0, _lupakan)     # klik tombol play (nanti) tidak ikut disaring
+    except Exception:
+        _tunggu.clear()
+
+
+_play_asli = av_player.play_tags
+
+
+def _play_tags(tags, *a, **kw):
+    try:
+        if _tunggu:
+            asli, buang = _tunggu["asli"], _tunggu["buang"]
+            _tunggu.clear()
+            if len(tags) == len(asli) and all(x is y for x, y in zip(tags, asli)):
+                tags = [t for t in tags if not any(t is b for b in buang)]
+    except Exception:
+        pass
+    return _play_asli(tags, *a, **kw)
+
+
+av_player.play_tags = _play_tags
+hook = getattr(gui_hooks, "reviewer_will_play_answer_sounds", None)
+if hook is not None:
+    hook.append(_saat_audio_otomatis)
+
+{
+  "aktif": true,
+  "tipe_catatan": ["Minimal Nihongo"],
+  "field_audio_kalimat": "SentenceAudio",
+  "field_kalimat": "Sentence"
+}
+
+**Audio kalimat tanpa autoplay**
+
+- `aktif`: `true` / `false`. Matikan tanpa menghapus add-on.
+- `tipe_catatan`: daftar nama tipe catatan (note type) yang dikenai. Cukup sebagian nama, huruf besar-kecil tidak berpengaruh.
+  Contoh: `["Minimal Nihongo"]`. Tipe catatan lain tidak disentuh.
+- `field_audio_kalimat`: nama field audio kalimat (di template: `SentenceAudio`).
+- `field_kalimat`: nama field kalimat (di template: `Sentence`). Dipakai untuk mengenali suara TTS cadangan saat audio kalimat kosong.
+
+Setelah mengubah config, tutup lalu buka lagi Anki.
+
+{
+  "package": "audio_kalimat_tanpa_autoplay",
+  "name": "Audio Kalimat Tanpa Autoplay"
+}
