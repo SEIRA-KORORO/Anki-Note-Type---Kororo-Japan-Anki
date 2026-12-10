@@ -1,4 +1,4 @@
-<img width="959" height="422" alt="image" src="https://github.com/user-attachments/assets/34037a66-6c3c-4524-b0b8-2a90b3957f98" /># Kororo Japan V.2: note type Anki untuk sentence mining
+
 
 Note type **Minimal Nihongo** untuk Anki, dibuat untuk belajar bahasa Jepang lewat *sentence mining*: kamu menemukan kata di anime, drama, atau novel, lalu menyimpannya sebagai kartu lengkap dengan kalimat, suara, dan foto dari sumbernya.
 
