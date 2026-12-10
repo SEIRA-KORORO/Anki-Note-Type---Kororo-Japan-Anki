@@ -1,12 +1,14 @@
-# Kororo Japan V.2: note type Anki untuk sentence mining
+<img width="959" height="422" alt="image" src="https://github.com/user-attachments/assets/34037a66-6c3c-4524-b0b8-2a90b3957f98" /># Kororo Japan V.2: note type Anki untuk sentence mining
 
 Note type **Minimal Nihongo** untuk Anki, dibuat untuk belajar bahasa Jepang lewat *sentence mining*: kamu menemukan kata di anime, drama, atau novel, lalu menyimpannya sebagai kartu lengkap dengan kalimat, suara, dan foto dari sumbernya.
 
 Tema yang disertakan hanya satu: **Aizome** (biru indigo, bermotif asanoha). Semua teks tutorial memakai bahasa Indonesia.
 
-![Sisi depan kartu](docs/img/depan.png)
+![Sisi depan kartu](<img width="1918" height="757" alt="image" src="https://github.com/user-attachments/assets/2895753b-32be-4bec-b63b-f8a92e7df459" />
+)
 
-![Sisi belakang kartu, kotak subtitle disembunyikan](docs/img/belakang-subtitle-tersembunyi.png)
+![Sisi belakang kartu, kotak subtitle disembunyikan](<img width="1918" height="757" alt="image" src="https://github.com/user-attachments/assets/ddd9d1aa-2bbd-4326-ad09-2de9a4cd277d" />
+)
 
 > Gambar di atas memakai ilustrasi buatan sendiri sebagai pengganti foto kalimat. Di kartu aslimu, bagian itu berisi tangkapan layar dari sumber yang kamu mining.
 
@@ -36,7 +38,8 @@ Tema yang disertakan hanya satu: **Aizome** (biru indigo, bermotif asanoha). Sem
 
 - Pitch accent tampil di bawahnya kalau field `Note` terisi dari kamus pitch Yomitan.
 
-![Popup Bushu & Radikal](docs/img/popup-bushu.png)
+![Popup Bushu & Radikal](<img width="521" height="338" alt="image" src="https://github.com/user-attachments/assets/27d7cc60-6ea9-4da3-b049-eb0e1a16fa0e" />
+)
 
 > Contoh popup 部 sebelum `_kanji-bunkai.js` dan font urutan goresan dipasang: bagian Komponen, Cara baca, dan Contoh kosakata menampilkan "tidak ada di kamus" sampai file itu dibuat ([docs/FILE-DATA.md](docs/FILE-DATA.md)).
 
